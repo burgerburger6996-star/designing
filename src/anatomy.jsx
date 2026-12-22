@@ -27,12 +27,12 @@ const range = (key, label, min, max, step, unit) => ({ key, label, min, max, ste
 const colour = (key, label) => ({ key, label, type: 'colour' });
 
 const LAYERS = [
-  { id: 'nav', name: 'Navigation bar', sel: '.header', colour: '#ff5078', side: 'left', point: [0.5, 0.95],
+  { id: 'nav', name: 'Navigation bar', sel: '.header', colour: '#ff5078', side: 'left', point: [0.5, 0.95], labelBelow: true,
     meaning: 'The top menu. It stays fixed while you scroll, so links are always one tap away.',
     chips: ['fixed header', 'transparent', 'z-index'],
     say: 'Make the navigation bar shorter and add more glass blur behind it.',
     controls: [range('navHeight', 'Bar height', 56, 130, 1, 'px'), range('navBlur', 'Glass blur', 0, 40, 1, 'px'), range('navTint', 'Purple tint', 0, 80, 1, '%')] },
-  { id: 'toggle', name: 'Segmented toggle', sel: '.switch', colour: '#00beff', side: 'left', point: [0.5, 0.5],
+  { id: 'toggle', name: 'Segmented toggle', sel: '.switch', colour: '#00beff', side: 'left', point: [0.5, 0.5], labelBelow: true,
     meaning: 'Two choices in one pill. The lit side shows which page you are on, brands or creators.',
     chips: ['segmented control', 'active state', 'pill'],
     say: 'Make the segmented toggle less round and change the active side colour.',
@@ -42,7 +42,7 @@ const LAYERS = [
     chips: ['eyebrow', 'kicker', 'letter spacing'],
     say: 'Make the eyebrow text bigger and add letter spacing.',
     controls: [range('eyebrowSize', 'Text size', 10, 24, 0.5, 'px'), range('eyebrowSpacing', 'Letter spacing', 0, 6, 0.5, 'px'), colour('eyebrowColour', 'Text colour')] },
-  { id: 'type', name: 'Display typography', sel: '.scene-h1', colour: '#ffaa00', side: 'left', point: [0.3, 0.5],
+  { id: 'type', name: 'Display typography', sel: '.scene-h1', colour: '#ffaa00', side: 'left', point: [0.16, 0.5], labelBelow: true,
     meaning: 'The huge headline font, Anton. Tall, narrow, all caps. White fading into pink is a gradient text fill.',
     chips: ['display type', 'Anton', 'gradient text'],
     say: 'Make the display typography smaller and tighten the letter spacing.',
@@ -67,7 +67,7 @@ const LAYERS = [
     chips: ['CTA', 'primary button', 'border radius'],
     say: 'Make the primary CTA taller, less round, and change its colour.',
     controls: [colour('ctaColour', 'Dark button colour'), range('ctaRadius', 'Corner radius', 0, 40, 1, 'px'), range('ctaHeight', 'Button height', 40, 80, 1, 'px')] },
-  { id: 'brands', name: 'Brands strip', sel: '.brands-bar', colour: '#ff82c8', side: 'right', point: [0.62, 0.5],
+  { id: 'brands', name: 'Brands strip', sel: '.brands-bar', colour: '#ff82c8', side: 'right', point: [0.78, 0.5], labelAbove: true,
     meaning: 'A thin bar of company logos. It builds trust fast, so it sits right under the hero.',
     chips: ['logo strip', 'social proof', 'wordmark'],
     say: 'Make the brands strip taller and spread the logos wider apart.',
@@ -132,8 +132,32 @@ function cssFor(v) {
   .section{padding-top:${v.sectionPad}px!important}`;
 }
 
+/* The site runs inside a scaled frame between the panels, like a Figma
+   frame, at a fixed desktop size (1440x900). That is what keeps the full
+   nav and headline visible and clickable at any window size. The editor
+   reaches into the frame (same origin) to measure elements for labels,
+   apply live controls, and hear clicks on the glass cards. */
+const FRAME_W = 1440, FRAME_H = 900;
+const PANEL_L = 208, PANEL_R = 292, TOP_H = 56, SCRUB_H = 76;
+
+function frameGeometry(vw, vh) {
+  if (vw <= 760) {
+    const top = TOP_H + 64, h = Math.max(240, vh - top - Math.round(vh * 0.46));
+    return { x: 0, y: top, w: vw, h, scale: 1, innerW: vw, innerH: h,
+      canvas: { left: 0, right: vw, top, bottom: top + h } };
+  }
+  const canvas = { left: PANEL_L, right: vw - PANEL_R, top: TOP_H, bottom: vh - SCRUB_H };
+  const scale = Math.min((canvas.right - canvas.left - 24) / FRAME_W,
+    (canvas.bottom - canvas.top - 24) / FRAME_H);
+  const w = FRAME_W * scale, h = FRAME_H * scale;
+  return { x: canvas.left + (canvas.right - canvas.left - w) / 2,
+    y: canvas.top + (canvas.bottom - canvas.top - h) / 2,
+    w, h, scale, innerW: FRAME_W, innerH: FRAME_H, canvas };
+}
+
 export default function Anatomy() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  const inFrame = params.get('anatomy') === 'frame';
   const [open, setOpen] = useState(params.get('anatomy') === '1');
   const [labels, setLabels] = useState(true);
   const [selected, setSelected] = useState(
@@ -142,60 +166,164 @@ export default function Anatomy() {
   const [rects, setRects] = useState({});
   const [copied, setCopied] = useState(false);
   const [scrub, setScrub] = useState(0);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [page, setPage] = useState(
+    window.location.pathname.replace(/\/+$/, '') === '/creator' ? 'creator' : 'brands');
+  const [frameSrc, setFrameSrc] = useState(
+    (window.location.pathname.replace(/\/+$/, '') === '/creator' ? '/creator' : '/') + '?anatomy=frame');
+  const [win, setWin] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const frameRef = useRef(null);
   const raf = useRef(0);
+  const stateRef = useRef({});
+  stateRef.current = { values, page };
 
   const layer = LAYERS.find(l => l.id === selected) || LAYERS[0];
   const dirty = JSON.stringify(values) !== JSON.stringify(DEFAULTS);
+  const geo = frameGeometry(win.w, win.h);
+  const mobile = win.w <= 760;
 
-  /* Apply live values. Nothing is written while closed and untouched. */
   useEffect(() => {
-    window.__anatomyOrbit = { speed: values.orbitSpeed, paused: values.orbitPaused };
-    let tag = document.getElementById('anatomy-overrides');
-    if (!dirty) { tag?.remove(); return; }
-    if (!tag) { tag = document.createElement('style'); tag.id = 'anatomy-overrides'; document.head.appendChild(tag); }
-    tag.textContent = cssFor(values);
-  }, [values, dirty]);
+    const onResize = () => setWin({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
-  /* Track element positions for labels and the highlight box. */
+  /* Hide the parent copy of the site while the editor is open. The frame
+     holds the live copy. Closing restores the clean site exactly. */
+  useEffect(() => {
+    document.documentElement.classList.toggle('anatomy-on', open && !inFrame);
+    return () => document.documentElement.classList.remove('anatomy-on');
+  }, [open, inFrame]);
+
+  const frameDoc = () => {
+    try { return frameRef.current?.contentDocument || null; } catch { return null; }
+  };
+  const frameWin = () => {
+    try { return frameRef.current?.contentWindow || null; } catch { return null; }
+  };
+
+  const applyValues = (v) => {
+    const fw = frameWin(), doc = frameDoc();
+    if (fw) fw.__anatomyOrbit = { speed: v.orbitSpeed, paused: v.orbitPaused };
+    if (!doc?.head) return;
+    let tag = doc.getElementById('anatomy-overrides');
+    if (JSON.stringify(v) === JSON.stringify(DEFAULTS)) { tag?.remove(); return; }
+    if (!tag) { tag = doc.createElement('style'); tag.id = 'anatomy-overrides'; doc.head.appendChild(tag); }
+    tag.textContent = cssFor(v);
+  };
+
+  useEffect(() => { if (open) applyValues(values); }, [values, open]);
+
+  const goPage = (next) => {
+    setPage(next);
+    setFrameSrc((next === 'creator' ? '/creator' : '/') + '?anatomy=frame');
+  };
+
+  /* Clicks inside the frame: page tabs switch the frame page, glass cards
+     and the hero scene select the orbit, other parts select themselves.
+     Dropdown buttons and menu links keep working natively. */
+  const attachFrame = () => {
+    const doc = frameDoc(), fw = frameWin();
+    if (!doc || !fw) return;
+    applyValues(stateRef.current.values);
+    if (doc.documentElement.dataset.anatomyWired) return;
+    doc.documentElement.dataset.anatomyWired = '1';
+    const cursor = doc.createElement('style');
+    cursor.textContent = '.scene{cursor:pointer}.scene a,.scene button{cursor:pointer}';
+    doc.head.appendChild(cursor);
+    doc.addEventListener('click', (e) => {
+      const t = e.target;
+      const a = t.closest?.('a[href]');
+      if (a) {
+        const href = a.getAttribute('href') || '';
+        const path = href.split(/[?#]/)[0];
+        if (path === '/' || path === '/creator') {
+          e.preventDefault();
+          setSelected('toggle'); setCopied(false);
+          goPage(path === '/creator' ? 'creator' : 'brands');
+          return;
+        }
+        if (t.closest('.hero-ctas-wrap')) {
+          e.preventDefault(); setSelected('cta'); setCopied(false); return;
+        }
+        if (t.closest('.header')) { setSelected('nav'); setCopied(false); return; }
+        return; /* anchor jumps inside the frame keep working */
+      }
+      const pickId = (id) => { setSelected(id); setCopied(false); };
+      if (t.closest('.switch')) return pickId('toggle');
+      if (t.closest('.header')) return pickId('nav');
+      if (t.closest('.brands-bar')) return pickId('brands');
+      if (t.closest('.scene-h1')) return pickId('type');
+      if (t.closest('.scene .badge')) return pickId('eyebrow');
+      if (t.closest('.scene-portrait')) return pickId('portrait');
+      if (t.closest('.scene-copies')) return pickId('steps');
+      if (t.closest('.scene')) return pickId('orbit');
+      if (t.closest('.voices')) return pickId('voices');
+      if (t.closest('.dash')) return pickId('dash');
+      if (t.closest('.faq')) return pickId('faq');
+      if (t.closest('footer')) return pickId('footer');
+    }, true);
+  };
+
+  /* Track element positions inside the frame for labels and highlight,
+     converted into editor window coordinates. */
   useEffect(() => {
     if (!open) return undefined;
     const measure = () => {
-      const next = {};
-      for (const l of LAYERS) {
-        const el = document.querySelector(l.sel);
-        if (!el) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) next[l.id] = { x: r.x, y: r.y, w: r.width, h: r.height };
-      }
-      setRects(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-      const scene = document.querySelector('.scene');
-      if (scene) {
-        const max = Math.max(1, scene.offsetHeight - window.innerHeight);
-        setScrub(Math.min(100, Math.max(0, (window.scrollY / max) * 100)));
+      const doc = frameDoc(), fw = frameWin();
+      const g = frameGeometry(window.innerWidth, window.innerHeight);
+      if (doc && fw) {
+        const next = {};
+        for (const l of LAYERS) {
+          const el = doc.querySelector(l.sel);
+          if (!el) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            next[l.id] = { x: g.x + r.x * g.scale, y: g.y + r.y * g.scale,
+              w: r.width * g.scale, h: r.height * g.scale };
+          }
+        }
+        setRects(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        setDropdownOpen(!!doc.querySelector('.dropdown'));
+        const scene = doc.querySelector('.scene');
+        if (scene) {
+          const max = Math.max(1, scene.offsetHeight - fw.innerHeight);
+          setScrub(Math.min(100, Math.max(0, (fw.scrollY / max) * 100)));
+        }
       }
     };
     const loop = () => { measure(); raf.current = requestAnimationFrame(loop); };
     raf.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf.current);
-  }, [open]);
+  }, [open, frameSrc]);
 
   const pick = (l, scroll = true) => {
     setSelected(l.id); setCopied(false);
     if (!scroll) return;
+    const doc = frameDoc(), fw = frameWin();
+    if (!doc || !fw) return;
     if (l.scrollFrac !== undefined) {
-      const scene = document.querySelector('.scene');
-      if (scene) window.scrollTo({ top: scene.offsetHeight * l.scrollFrac, behavior: 'smooth' });
+      const scene = doc.querySelector('.scene');
+      if (scene) fw.scrollTo({ top: scene.offsetHeight * l.scrollFrac, behavior: 'smooth' });
       return;
     }
-    const el = document.querySelector(l.sel);
+    const el = doc.querySelector(l.sel);
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const inView = r.top > 70 && r.top < window.innerHeight * 0.75;
-    if (!inView) el.scrollIntoView({ behavior: 'smooth', block: l.id === 'footer' ? 'end' : 'center' });
+    const inView = r.top > 70 && r.top < fw.innerHeight * 0.75;
+    if (!inView) {
+      fw.scrollTo({ top: fw.scrollY + r.top - fw.innerHeight * 0.3, behavior: 'smooth' });
+    }
   };
 
   const set = (key, val) => setValues(v => ({ ...v, [key]: val }));
-  const reset = () => setValues(DEFAULTS);
+  const reset = () => {
+    setValues(DEFAULTS);
+    applyValues(DEFAULTS);
+    const fw = frameWin();
+    if (fw) fw.scrollTo({ top: 0, behavior: 'smooth' });
+    setScrub(0);
+  };
 
   const copySay = async () => {
     try { await navigator.clipboard.writeText(layer.say); }
@@ -209,11 +337,14 @@ export default function Anatomy() {
 
   const onScrub = (val) => {
     setScrub(val);
-    const scene = document.querySelector('.scene');
-    if (!scene) return;
-    const max = scene.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: (val / 100) * max, behavior: 'instant' });
+    const doc = frameDoc(), fw = frameWin();
+    const scene = doc?.querySelector('.scene');
+    if (!scene || !fw) return;
+    const max = scene.offsetHeight - fw.innerHeight;
+    fw.scrollTo({ top: (val / 100) * max, behavior: 'instant' });
   };
+
+  if (inFrame) return null;
 
   if (!open) {
     return (
@@ -224,24 +355,30 @@ export default function Anatomy() {
     );
   }
 
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const mobile = vw <= 760;
   const selRect = rects[layer.id];
+  const inFrameRect = (r) => r && r.y + r.h > geo.y && r.y < geo.y + geo.h &&
+    r.x + r.w > geo.x && r.x < geo.x + geo.w;
+  const showLabels = labels && !dropdownOpen;
   const visible = LAYERS.filter(l => {
+    if (mobile && l.id !== selected) return false;
     const r = rects[l.id];
-    if (!r || l.noLabel) return false;
-    if (l.showAfterScroll && window.scrollY < vh * l.showAfterScroll) return false;
-    return r.y + r.h > 56 && r.y < vh && r.x + r.w > 0 && r.x < vw;
+    if (!r || l.noLabel || !inFrameRect(r)) return false;
+    if (l.showAfterScroll) {
+      const fw = frameWin();
+      if (!fw || fw.scrollY < fw.innerHeight * l.showAfterScroll) return false;
+    }
+    return true;
   });
 
   const labelPos = (l) => {
     const r = rects[l.id];
     const tx = r.x + r.w * l.point[0], ty = r.y + r.h * l.point[1];
     const w = Math.min(mobile ? 150 : 190, 34 + l.name.length * 8.2);
-    let x = l.side === 'left' ? tx - w - 70 : tx + 70;
-    let y = Math.min(Math.max(ty - 19, 68), vh - 130);
-    const minX = mobile ? 8 : 252, maxX = mobile ? vw - w - 8 : vw - 332 - w;
-    x = Math.min(Math.max(x, minX), Math.max(minX, maxX));
+    let x = l.side === 'left' ? tx - w - 56 : tx + 56;
+    /* Nav area labels sit below the header, never on top of it. */
+    let y = l.labelBelow ? ty + 22 : l.labelAbove ? ty - 66 : ty - 19;
+    x = Math.min(Math.max(x, geo.canvas.left + 8), Math.max(geo.canvas.left + 8, geo.canvas.right - w - 8));
+    y = Math.min(Math.max(y, geo.canvas.top + 8), geo.canvas.bottom - 48);
     return { x, y, w, tx, ty };
   };
 
@@ -249,6 +386,12 @@ export default function Anatomy() {
     <div className="anatomy" role="dialog" aria-label="Anatomy Mode editor">
       <header className="anatomy-top">
         <strong>designing <span>/ Anatomy Mode</span></strong>
+        <div className="anatomy-page-tabs" role="tablist" aria-label="Site page">
+          <button type="button" role="tab" aria-selected={page === 'brands'}
+            className={page === 'brands' ? 'on' : ''} onClick={() => goPage('brands')}>Brands</button>
+          <button type="button" role="tab" aria-selected={page === 'creator'}
+            className={page === 'creator' ? 'on' : ''} onClick={() => goPage('creator')}>Creators</button>
+        </div>
         <div className="anatomy-top-actions">
           <button type="button" className={labels ? 'on' : ''} onClick={() => setLabels(!labels)}>
             Labels {labels ? 'on' : 'off'}
@@ -257,14 +400,14 @@ export default function Anatomy() {
             onClick={() => set('orbitPaused', !values.orbitPaused)}>
             {values.orbitPaused ? 'Play orbit' : 'Pause orbit'}
           </button>
-          <button type="button" className="reset-top" onClick={reset} disabled={!dirty}>Reset all</button>
+          <button type="button" className="reset-top" onClick={reset}>Reset</button>
           <button type="button" className="close" onClick={() => setOpen(false)}>Close</button>
         </div>
       </header>
 
       <nav className="anatomy-layers" aria-label="Design layers">
         <p className="anatomy-panel-title">Layers</p>
-        <p className="anatomy-hint">Tap a name, or tap a label on the site.</p>
+        <p className="anatomy-hint">Tap a name, a label, or the glass cards on the site.</p>
         {LAYERS.map(l => (
           <button key={l.id} type="button"
             className={l.id === selected ? 'anatomy-layer on' : 'anatomy-layer'}
@@ -274,8 +417,16 @@ export default function Anatomy() {
         ))}
       </nav>
 
-      {labels && (
-        <svg className="anatomy-lines" width={vw} height={vh} aria-hidden="true">
+      <div className="anatomy-frame-wrap"
+        style={{ left: geo.x, top: geo.y, width: geo.w, height: geo.h }}>
+        <iframe ref={frameRef} className="anatomy-frame" title="Site preview frame"
+          src={frameSrc} onLoad={attachFrame}
+          style={{ width: geo.innerW, height: geo.innerH,
+            transform: `scale(${geo.scale})` }} />
+      </div>
+
+      {showLabels && (
+        <svg className="anatomy-lines" width={win.w} height={win.h} aria-hidden="true">
           {visible.map(l => {
             const p = labelPos(l);
             const sx = l.side === 'left' ? p.x + p.w : p.x;
@@ -288,7 +439,7 @@ export default function Anatomy() {
           })}
         </svg>
       )}
-      {labels && visible.map(l => {
+      {showLabels && visible.map(l => {
         const p = labelPos(l);
         return (
           <button key={l.id} type="button" className="anatomy-label"
@@ -299,12 +450,12 @@ export default function Anatomy() {
         );
       })}
 
-      {selRect && (
+      {selRect && inFrameRect(selRect) && (
         <div className="anatomy-highlight" aria-hidden="true"
           style={{
-            left: Math.max(selRect.x, mobile ? 0 : 240), top: Math.max(selRect.y, 56),
-            width: Math.min(selRect.w, (mobile ? vw : vw - 240 - 320)),
-            height: Math.min(selRect.h, vh - 56),
+            left: Math.max(selRect.x, geo.x), top: Math.max(selRect.y, geo.y),
+            width: Math.min(selRect.w, geo.x + geo.w - Math.max(selRect.x, geo.x)),
+            height: Math.min(selRect.h, geo.y + geo.h - Math.max(selRect.y, geo.y)),
             borderColor: layer.colour,
           }} />
       )}
@@ -344,7 +495,7 @@ export default function Anatomy() {
           <strong>{layer.say}</strong>
           <button type="button" onClick={copySay}>{copied ? 'Copied' : 'Copy sentence'}</button>
         </div>
-        <button type="button" className="anatomy-wide ghost" onClick={reset} disabled={!dirty}>
+        <button type="button" className="anatomy-wide reset-inspector" onClick={reset}>
           Reset everything
         </button>
       </aside>

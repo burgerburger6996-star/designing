@@ -10,7 +10,18 @@
 .anatomy-open:hover{background:rgba(45,35,85,.95)}
 .anatomy-open-dot{width:12px;height:12px;border-radius:50%;background:#bef264;flex:none}
 
-.anatomy{font-family:var(--body,sans-serif);color:#f5f5f8}
+html.anatomy-on{overflow:hidden}
+html.anatomy-on #root>*:not(.anatomy){display:none!important}
+.anatomy{position:fixed;inset:0;z-index:380;background:#101016;font-family:var(--body,sans-serif);color:#f5f5f8}
+.anatomy-frame-wrap{position:fixed;z-index:382;border-radius:12px;overflow:hidden;
+  box-shadow:0 0 0 1px #3e3e4a,0 24px 70px rgba(0,0,0,.55);background:#7f83e8}
+.anatomy-frame{border:0;display:block;transform-origin:0 0;background:#7f83e8}
+.anatomy-page-tabs{display:flex;gap:4px;padding:4px;border-radius:11px;background:#24242c;border:1px solid #3e3e4a}
+.anatomy-page-tabs button{min-height:36px;padding:0 18px;border:0;border-radius:8px;background:transparent;
+  color:#a5a5b4;font:700 15px var(--body,sans-serif)}
+.anatomy-page-tabs button.on{background:#7c5cfc;color:#fff}
+.anatomy-top-actions button.reset-top{background:#bef264;border-color:#bef264;color:#16210a;font-weight:800;padding:0 22px}
+.anatomy-wide.reset-inspector{background:#bef264;color:#16210a;font-weight:800}
 .anatomy button{cursor:pointer}
 .anatomy button:disabled{opacity:.38;cursor:default}
 
@@ -29,11 +40,11 @@
 .anatomy-top-actions button.close{background:#3a2430}
 
 .anatomy-layers{
-  position:fixed;left:0;top:56px;bottom:0;width:240px;z-index:410;overflow-y:auto;
+  position:fixed;left:0;top:56px;bottom:0;width:208px;z-index:410;overflow-y:auto;
   background:#1c1c22;border-right:1px solid #3e3e4a;padding:18px 12px 90px;
 }
 .anatomy-inspector{
-  position:fixed;right:0;top:56px;bottom:0;width:320px;z-index:410;overflow-y:auto;
+  position:fixed;right:0;top:56px;bottom:0;width:292px;z-index:410;overflow-y:auto;
   background:#1c1c22;border-left:1px solid #3e3e4a;padding:18px 20px 110px;
 }
 .anatomy-panel-title{
@@ -94,7 +105,7 @@
   box-shadow:0 0 0 2px rgba(255,255,255,.55);
 }
 .anatomy-scrub{
-  position:fixed;left:256px;right:336px;bottom:16px;z-index:405;display:flex;align-items:center;
+  position:fixed;left:224px;right:308px;bottom:16px;z-index:405;display:flex;align-items:center;
   gap:16px;padding:14px 20px;border-radius:16px;background:rgba(28,28,34,.94);
   border:1px solid #3e3e4a;box-shadow:0 16px 40px rgba(10,5,35,.4);
 }
@@ -103,12 +114,14 @@
 .anatomy-scrub input{flex:1;min-width:0;height:34px;accent-color:#00d2ff;cursor:pointer}
 
 @media (max-width:760px){
+  .anatomy-top strong{display:none}
+  .anatomy-page-tabs button{padding:0 12px;min-height:38px}
+  .anatomy-top-actions button:not(.reset-top):not(.close){display:none}
   .anatomy-top{padding:0 10px;font-size:15px}
   .anatomy-top strong span{display:none}
   .anatomy-top-actions{gap:6px}
   .anatomy-top-actions button{min-height:40px;padding:0 9px;font-size:13px}
-  .anatomy-top-actions button.reset-top{display:none}
-  .anatomy-layers{
+    .anatomy-layers{
     top:56px;bottom:auto;left:0;right:0;width:auto;display:flex;gap:8px;overflow-x:auto;
     overflow-y:hidden;padding:10px;border-right:0;border-bottom:1px solid #3e3e4a;
     scrollbar-width:none;
