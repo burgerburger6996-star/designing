@@ -153,6 +153,12 @@ uniform float uBlurDesign;
 uniform float uFaceBias;
 uniform float uScale;
 uniform float uHaze;
+uniform float uGlass;      /* Anatomy editor: glass opacity factor, 1 is default */
+uniform float uRefract;    /* Anatomy editor: bend strength factor, 1 is default */
+uniform float uBlurAmt;    /* Anatomy editor: depth blur factor, 1 is default */
+uniform float uRim;        /* Anatomy editor: rim brightness factor, 1 is default */
+uniform vec3 uTint;        /* Anatomy editor: glass tint colour */
+uniform float uTintAmt;    /* 0 keeps the original lavender body */
 uniform vec2 uMask;        /* fade in between these canvas y values */
 
 const float CORNER = ${GLASS.corner}.0;
@@ -181,7 +187,7 @@ void main(){
   if(uPart > 2.5){
     /* Soft violet shade, never a hard shadow. The falloff runs from
        the slab's own outline, so it hugs the curve. */
-    float a = .16 * uOpacity * mask * pow(clamp(1. - max(d,0.)/86., 0., 1.), 1.7);
+    float a = .16 * uOpacity * uGlass * mask * pow(clamp(1. - max(d,0.)/86., 0., 1.), 1.7);
     a *= clamp(1. - uBlur*.10, .45, 1.);
     gl_FragColor = vec4(vec3(.169,.125,.431)*a, a);
     return;
@@ -231,6 +237,7 @@ void main(){
   float olen = length(offset);
   offset *= (84.*uScale) / max(olen, 84.*uScale);   /* soft ceiling */
   if(uPart > .5) offset *= uPart > 1.5 ? .8 : 1.25;
+  offset *= uRefract;
 
   vec2 uv = gl_FragCoord.xy / uDevice;
   /* Frosted, not clear: a small scatter of taps around the refracted
@@ -267,6 +274,7 @@ void main(){
   frost += fresnel*.36 + bevelT*.06;
   if(uPart > .5 && uPart < 1.5){ tint = vec3(.710,.659,.937); frost += .18; }
   if(uPart > 1.5){ tint = vec3(.812,.769,.973); frost = .48 + fresnel*.22; }
+  tint = mix(tint, uTint, uTintAmt);
   vec3 colour = mix(seen, tint, clamp(frost,0.,.93));
 
   /* One light, up and to the left. The tight specular is the
@@ -302,22 +310,22 @@ void main(){
      reflects the violet page on the side facing down, which is most
      of why the original's edges look thick and bright. */
   float rim = pow(bevelT, 3.0);
-  colour += vec3(1.,.99,1.) * rim * (.06 + .26*max(dot(N,L),0.));
+  colour += vec3(1.,.99,1.) * rim * (.06 + .26*max(dot(N,L),0.)) * uRim;
   /* A crisp bright line right on the rim, and a fainter one where the
      bevel meets the face. The original's slabs read as machined edges,
      not pillows, and these two lines are most of that reading. */
   if(uPart < 1.5){
     float edgeLine = smoothstep(2.6, .7, inside);
     float shoulder = exp(-pow((inside-BEVEL)/2.2, 2.));
-    colour += vec3(1.) * edgeLine * (.16 + .30*max(dot(N,L),0.));
-    colour += vec3(.95,.93,1.) * shoulder * .04;
+    colour += vec3(1.) * edgeLine * (.16 + .30*max(dot(N,L),0.)) * uRim;
+    colour += vec3(.95,.93,1.) * shoulder * .04 * uRim;
   }
-  colour += vec3(.45,.36,.85) * rim * max(N.y,0.) * .16;
+  colour += vec3(.45,.36,.85) * rim * max(N.y,0.) * .16 * uRim;
   colour += vec3(1.) * spec * (uPart > .5 ? .45 : 1.);
   colour += vec3(.93,.90,1.) * fresnel * .08;
   colour = mix(colour, vec3(.545,.486,.886), uHaze*.12);
 
-  float a = uOpacity * coverage * mask;
+  float a = uOpacity * uGlass * coverage * mask;
   gl_FragColor = vec4(clamp(colour,0.,1.)*a, a);
 }`;
 
@@ -530,13 +538,22 @@ export function createRenderer(canvas, cfg, { clickPts, onLost } = {}) {
     gl.uniform3f(u.uEye, f.cam.ox, f.cam.oy, f.cam.p);
     gl.uniform3f(u.uViewLocal, ...viewLocal);
     gl.uniform1f(u.uOpacity, clamp(pl.o));
-    gl.uniform1f(u.uBlur, pl.blur);
-    gl.uniform1f(u.uBlurDesign, pl.blur / Math.max(pl.sc, 0.05));
+    const blurAmt = (f.gl && f.gl.depthBlur) ?? 1;
+    gl.uniform1f(u.uBlur, pl.blur * blurAmt);
+    gl.uniform1f(u.uBlurDesign, pl.blur * blurAmt / Math.max(pl.sc, 0.05));
     /* Content softens with depth through its mip chain, which is what
        the DOM filter did to the whole slice. */
-    gl.uniform1f(u.uFaceBias, Math.min(1.6, pl.blur * 0.38));
+    gl.uniform1f(u.uFaceBias, Math.min(1.6, pl.blur * blurAmt * 0.38));
     gl.uniform1f(u.uScale, pl.sc);
-    gl.uniform1f(u.uHaze, clamp(pl.blur / 5));
+    gl.uniform1f(u.uHaze, clamp(pl.blur * blurAmt / 5));
+    const ag = f.gl || {};
+    gl.uniform1f(u.uGlass, ag.glassOpacity ?? 1);
+    gl.uniform1f(u.uRefract, ag.refraction ?? 1);
+    gl.uniform1f(u.uBlurAmt, ag.depthBlur ?? 1);
+    gl.uniform1f(u.uRim, ag.rim ?? 1);
+    const tc = ag.tint || [0.914, 0.878, 1];
+    gl.uniform3f(u.uTint, tc[0], tc[1], tc[2]);
+    gl.uniform1f(u.uTintAmt, ag.tintAmt ?? 0);
     gl.uniform2f(u.uMask, f.mask[0], f.mask[1]);
 
     [['shadow', 3], ['back', 1], ['side', 2], ['front', 0]].forEach(([name, part]) => {

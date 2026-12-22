@@ -108,7 +108,7 @@ export function heroPose(theta, orbit) {
     b: Math.max(0, 0.1 - c) * 2.6,
   };
 }
-export function stepPose(d) {
+export function stepPose(d, gl = {}) {
   /* d is the angle from the front slab, 45 degrees per step now that
      the ring carries eight slabs. The spacing constants are rescaled
      by sin36/sin45 from the ten-slab version, so the next and previous
@@ -124,7 +124,7 @@ export function stepPose(d) {
   const behind = d < 0;
   return {
     x: STEP.cx + s * 52 - (1 - c) * 24,
-    y: STEP.cy + s * 539,
+    y: STEP.cy + s * 539 * ((gl.flyDist ?? 100) / 100),
     z: 500 * c - (behind ? 400 * Math.abs(s) : 55 * Math.abs(s)) - (1 - c) * 110,
     ry: s * -13,
     rx: s * (behind ? 62 : 48),
@@ -142,22 +142,33 @@ export function stepPose(d) {
    staging and the ring fade-in can't drift between renderers. */
 export function slabPose(cfg, slab, i, frame) {
   const { vw, vh, mobile, k, idle, dolly, stepPos, ringIn } = frame;
+  const gl = frame.gl || {};
+  const animG = typeof window !== 'undefined' ? window.__anatomyAnim : null;
+  gl.flyDist = animG?.flyDist ?? 100;
+  gl.stepRotate = animG?.stepRotate ?? 100;
+  const ringF = (gl.ringRadius ?? 100) / 100;
+  const cardF = (gl.cardScale ?? 100) / 100;
   const orbit = cfg.orbit || HERO;
   const theta = cfg.offset + idle + i * (360 / cfg.slabs.length) * D2R;
-  const A = mobile
+  const A0 = mobile
     ? { ...heroPoseMobile(theta, vw, vh, orbit), sc: heroSc(vw) * heroScale(slab) }
     : { ...heroPose(theta, orbit), sc: k * heroScale(slab) };
+  const ccx = mobile ? vw / 2 : orbit.cx;
+  const ccy = mobile ? vh * (orbit.mobileCy ?? 0.605) : orbit.cy;
+  const A = { ...A0, x: ccx + (A0.x - ccx) * ringF, y: ccy + (A0.y - ccy) * ringF,
+    sc: A0.sc * cardF };
   let B;
   if (slab.step === undefined) {
     /* Slabs that don't carry a step sweep past the camera. */
     B = mobile
       ? { ...A, x: vw / 2 + (A.x - vw / 2) * 1.6, y: A.y + (A.y - vh * (orbit.mobileCy ?? 0.605)) * 1.4,
-          z: A.z + 120, o: 0, b: 6, sc: stepSc(vw) }
+          z: A.z + 120, o: 0, b: 6, sc: stepSc(vw) * cardF }
       : { ...A, x: A.x + (A.x - orbit.cx) * 1.5, y: A.y + (A.y - orbit.cy) * 1.3, z: A.z + 250, o: 0, b: 6 };
   } else {
+    const stepAng = (slab.step - stepPos) * 45 * D2R * ((gl.stepRotate ?? 100) / 100);
     B = mobile
-      ? stepPoseMobile((slab.step - stepPos) * 45 * D2R, vw, vh)
-      : { ...stepPose((slab.step - stepPos) * 45 * D2R), sc: k };
+      ? { ...stepPoseMobile(stepAng, vw, vh), sc: stepPoseMobile(stepAng, vw, vh).sc * cardF }
+      : { ...stepPose(stepAng, gl), sc: k * cardF };
     if (slab.kind === 'chart') B = { ...B, y: B.y + (mobile ? (vh < 720 ? -16 : 0) : 24) };
   }
   /* The ring holds its hero shape while the copy fades and the portrait
