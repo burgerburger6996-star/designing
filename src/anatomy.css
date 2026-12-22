@@ -1,0 +1,127 @@
+/* Anatomy Mode editor chrome. Dark Figma-like panels over the replica.
+   Everything here is namespaced so the clean site is untouched. */
+
+.anatomy-open{
+  position:fixed;left:18px;bottom:18px;z-index:400;display:flex;align-items:center;gap:9px;
+  min-height:48px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.35);
+  background:rgba(20,18,30,.88);color:#fff;font:600 16px/1 var(--body,sans-serif);
+  box-shadow:0 14px 36px rgba(10,5,35,.4);backdrop-filter:blur(10px);cursor:pointer;
+}
+.anatomy-open:hover{background:rgba(45,35,85,.95)}
+.anatomy-open-dot{width:12px;height:12px;border-radius:50%;background:#bef264;flex:none}
+
+.anatomy{font-family:var(--body,sans-serif);color:#f5f5f8}
+.anatomy button{cursor:pointer}
+.anatomy button:disabled{opacity:.38;cursor:default}
+
+.anatomy-top{
+  position:fixed;inset:0 0 auto;height:56px;z-index:420;display:flex;align-items:center;
+  justify-content:space-between;gap:14px;padding:0 16px;background:#1c1c22;
+  border-bottom:1px solid #3e3e4a;font-size:17px;
+}
+.anatomy-top span{color:#a5a5b4;font-weight:400}
+.anatomy-top-actions{display:flex;gap:8px}
+.anatomy-top-actions button{
+  min-height:40px;padding:0 16px;border-radius:9px;border:1px solid #3e3e4a;
+  background:#24242c;color:#f5f5f8;font:600 15px var(--body,sans-serif);white-space:nowrap;
+}
+.anatomy-top-actions button.on{background:#7c5cfc;border-color:#7c5cfc}
+.anatomy-top-actions button.close{background:#3a2430}
+
+.anatomy-layers{
+  position:fixed;left:0;top:56px;bottom:0;width:240px;z-index:410;overflow-y:auto;
+  background:#1c1c22;border-right:1px solid #3e3e4a;padding:18px 12px 90px;
+}
+.anatomy-inspector{
+  position:fixed;right:0;top:56px;bottom:0;width:320px;z-index:410;overflow-y:auto;
+  background:#1c1c22;border-left:1px solid #3e3e4a;padding:18px 20px 110px;
+}
+.anatomy-panel-title{
+  font:700 13px var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#a5a5b4;
+}
+.anatomy-hint{color:#a5a5b4;font-size:14.5px;line-height:1.45;margin:10px 4px 16px}
+.anatomy-layer{
+  display:flex;align-items:center;gap:11px;width:100%;min-height:46px;padding:8px 12px;
+  border:0;border-radius:10px;background:transparent;color:#f5f5f8;
+  font:500 16px var(--body,sans-serif);text-align:left;
+}
+.anatomy-layer:hover{background:#2a2a34}
+.anatomy-layer.on{background:#7c5cfc;font-weight:700}
+.anatomy-layer i{width:13px;height:13px;border-radius:50%;flex:none}
+
+.anatomy-inspector h2{font-size:29px;line-height:1.12;margin:10px 0}
+.anatomy-meaning{font-size:16.5px;line-height:1.55;color:#dedee8}
+.anatomy-chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.anatomy-chips span{
+  padding:7px 13px;border-radius:999px;background:#342c5a;color:#cdbfff;font-size:14px;font-weight:600;
+}
+.anatomy-section{
+  font:700 13px var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;
+  color:#bef264;margin:26px 0 6px;
+}
+.anatomy-control{display:block;padding:12px 0 4px}
+.anatomy-control>span{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin-bottom:10px}
+.anatomy-control>span b{color:#a5a5b4;font-weight:600;white-space:nowrap}
+.anatomy-control input[type="range"]{width:100%;height:34px;accent-color:#aa96ff;cursor:pointer}
+.anatomy-control.colour>span{align-items:center}
+.anatomy-control input[type="color"]{
+  width:100%;height:48px;border:1px solid #3e3e4a;border-radius:10px;background:#24242c;
+  padding:5px;cursor:pointer;
+}
+.anatomy-wide{
+  width:100%;min-height:50px;margin-top:16px;border:0;border-radius:11px;background:#7c5cfc;
+  color:#fff;font:700 16px var(--body,sans-serif);
+}
+.anatomy-wide.ghost{background:#24242c;border:1px solid #3e3e4a}
+.anatomy-say{margin-top:26px;padding:18px;border-radius:15px;background:#24242c;border:1px solid #3e3e4a}
+.anatomy-say p{
+  font:700 12.5px var(--mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#bef264;
+}
+.anatomy-say strong{display:block;font-size:17px;line-height:1.45;margin:10px 0 16px}
+.anatomy-say button{
+  width:100%;min-height:48px;border:0;border-radius:10px;background:#7c5cfc;color:#fff;
+  font:700 16px var(--body,sans-serif);
+}
+
+.anatomy-lines{position:fixed;inset:0;z-index:390;pointer-events:none}
+.anatomy-label{
+  position:fixed;z-index:400;min-height:38px;padding:7px 12px;border:0;border-radius:9px;
+  color:#14141c;font:700 14.5px/1.15 var(--body,sans-serif);text-align:center;
+  box-shadow:0 8px 22px rgba(10,5,35,.35);
+}
+.anatomy-highlight{
+  position:fixed;z-index:385;pointer-events:none;border:3px solid;border-radius:14px;
+  box-shadow:0 0 0 2px rgba(255,255,255,.55);
+}
+.anatomy-scrub{
+  position:fixed;left:256px;right:336px;bottom:16px;z-index:405;display:flex;align-items:center;
+  gap:16px;padding:14px 20px;border-radius:16px;background:rgba(28,28,34,.94);
+  border:1px solid #3e3e4a;box-shadow:0 16px 40px rgba(10,5,35,.4);
+}
+.anatomy-scrub span{font:700 13px var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase;color:#00d2ff;white-space:nowrap}
+.anatomy-scrub small{color:#a5a5b4;font-size:14px;white-space:nowrap}
+.anatomy-scrub input{flex:1;min-width:0;height:34px;accent-color:#00d2ff;cursor:pointer}
+
+@media (max-width:760px){
+  .anatomy-top{padding:0 10px;font-size:15px}
+  .anatomy-top strong span{display:none}
+  .anatomy-top-actions{gap:6px}
+  .anatomy-top-actions button{min-height:40px;padding:0 9px;font-size:13px}
+  .anatomy-top-actions button.reset-top{display:none}
+  .anatomy-layers{
+    top:56px;bottom:auto;left:0;right:0;width:auto;display:flex;gap:8px;overflow-x:auto;
+    overflow-y:hidden;padding:10px;border-right:0;border-bottom:1px solid #3e3e4a;
+    scrollbar-width:none;
+  }
+  .anatomy-layers::-webkit-scrollbar{display:none}
+  .anatomy-layers .anatomy-panel-title,.anatomy-layers .anatomy-hint{display:none}
+  .anatomy-layer{width:auto;flex:none;min-height:44px;background:#24242c;border:1px solid #3e3e4a}
+  .anatomy-inspector{
+    left:0;right:0;top:auto;bottom:0;width:auto;max-height:48vh;border-left:0;
+    border-top:1px solid #3e3e4a;border-radius:20px 20px 0 0;padding:16px 18px 28px;
+  }
+  .anatomy-inspector h2{font-size:24px}
+  .anatomy-scrub{display:none}
+  .anatomy-label{min-height:34px;font-size:12.5px;padding:6px 8px}
+  .anatomy-open{left:14px;bottom:14px}
+}

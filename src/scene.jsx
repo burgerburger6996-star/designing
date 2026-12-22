@@ -281,7 +281,9 @@ export default function Scene({ cfg }) {
            scrolled, and a faster orbit would have made that spin back
            obvious. Now the ring just stops idling as the camera goes
            in. dt is capped, so a background tab can't jump the ring. */
-        idle += (dt / 1000) * 2.5 * D2R * (1 - dolly);
+        const orbit = window.__anatomyOrbit;
+        const orbitSpeed = orbit?.paused ? 0 : (orbit?.speed ?? 2.5);
+        idle += (dt / 1000) * orbitSpeed * D2R * (1 - dolly);
         /* Portrait first, ring after a short delay, the order the
            original loads in. Timing from the portrait's own load means
            a slow image can't leave the ring orbiting an empty centre. */
