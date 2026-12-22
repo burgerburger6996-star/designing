@@ -82,7 +82,9 @@ function useCanvas(drawRef) {
       raf = 0;
       if (dead || !visible || document.hidden) return;
       const dt = last ? Math.min(64, now - last) : 16;
-      last = now; clock += dt;
+      last = now;
+      const animCtl = window.__anatomyAnim || {};
+      clock += animCtl.morphPaused ? 0 : dt * ((animCtl.morphSpeed ?? 100) / 100);
       ctx.clearRect(0, 0, W, H);
       drawRef.current(ctx, W, H, clock, dt);
       raf = requestAnimationFrame(frame);

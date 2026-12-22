@@ -138,3 +138,17 @@ html.anatomy-on #root>*:not(.anatomy){display:none!important}
   .anatomy-label{min-height:34px;font-size:12.5px;padding:6px 8px}
   .anatomy-open{left:14px;bottom:14px}
 }
+
+.anatomy-group{
+  font:700 12.5px var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase;
+  color:#8be9fd;margin:20px 0 2px;
+}
+.anatomy-keyword{
+  padding:13px 15px;margin-top:10px;border-radius:13px;background:#24242c;border:1px solid #3e3e4a;
+}
+.anatomy-keyword strong{font-size:16.5px}
+.anatomy-keyword p{color:#c9c9d6;font-size:14.5px;line-height:1.5;margin:5px 0}
+.anatomy-keyword small{color:#bef264;font-size:13.5px;line-height:1.45;display:block}
+.anatomy-wide.on{background:#bef264;color:#16210a}
+.anatomy-layers{scroll-padding-top:14px;padding-top:16px}
+.anatomy-layer{scroll-margin-top:12px;scroll-margin-bottom:12px;flex:none}

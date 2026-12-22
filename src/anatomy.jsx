@@ -21,10 +21,24 @@ const DEFAULTS = {
   dashRadius: 28, dashPad: 24, dashBg: '#e7e3fb',
   faqRadius: 18, faqGap: 12, faqColour: '#5b2ee5',
   footerPad: 96, footerSize: 15, sectionPad: 130,
+  ringRadius: 100, cardScale: 100, glassOpacity: 100, glassTint: '#e9e4ff',
+  tintStrength: 0, refraction: 100, depthBlur: 100, rimBright: 100,
+  loadIn: 1.6, revealDur: 0.8, revealDist: 30, dropdownDur: 0.2,
+  faqDur: 0.4, morphSpeed: 100, morphPaused: false, tooltipOn: true,
+  tiltAmt: 1, fanLift: 16, hoverDur: 0.18, crossfade: 24, snapDur: 0.18,
+  parallax: 100, sinkAmt: 100, stepRotate: 100, flyDist: 100,
+  logoSize: 44, dropdownRadius: 24, dropdownBg: '#fbfafe',
+  filterRadius: 24, filterActive: '#ffffff', cardRadius: 24,
+  kpiBg: '#f1effa', kpiRadius: 16, tileRadius: 16, campRadius: 16,
+  runRadius: 28, sideRadius: 28, fanCardW: 200, rateAccent: '#5b2ee5',
+  headSize: 64, finalSize: 84, railSize: 14, saveSize: 40,
 };
 
-const range = (key, label, min, max, step, unit) => ({ key, label, min, max, step, unit, type: 'range' });
-const colour = (key, label) => ({ key, label, type: 'colour' });
+const range = (key, label, min, max, step, unit, group) =>
+  ({ key, label, min, max, step, unit, type: 'range', group });
+const colour = (key, label, group) => ({ key, label, type: 'colour', group });
+const toggle = (key, label, group) => ({ key, label, type: 'toggle', group });
+const action = (id, label, group) => ({ key: id, label, type: 'action', group });
 
 const LAYERS = [
   { id: 'nav', name: 'Navigation bar', sel: '.header', colour: '#ff5078', side: 'left', point: [0.5, 0.95], labelBelow: true,
@@ -53,10 +67,21 @@ const LAYERS = [
     say: 'Make the hero portrait brighter and keep the ring centred on the face.',
     controls: [range('portraitOpacity', 'Opacity', 20, 100, 1, '%'), range('portraitBright', 'Brightness', 60, 140, 1, '%'), range('portraitSat', 'Colour strength', 0, 180, 1, '%')] },
   { id: 'orbit', name: 'WebGL glass orbit', sel: '.scene-stage', colour: '#aa96ff', side: 'right', point: [0.72, 0.55],
-    meaning: 'Glass cards circle the face in real 3D. Front cards bend the face behind them. That bend is called refraction.',
-    chips: ['orbit', 'refraction', 'glassmorphism'],
-    say: 'Slow the orbit speed to 1.5 degrees a second. Keep the ring centred on the face.',
-    controls: [range('orbitSpeed', 'Orbit speed', 0, 10, 0.1, 'deg/s'), range('sceneOpacity', 'Scene opacity', 30, 100, 1, '%')] },
+    meaning: 'Glass cards circle the face in real 3D. Front cards bend the face behind them. That bend is called refraction. Every part of the glass is settable below.',
+    chips: ['orbit', 'refraction', 'glassmorphism', 'rim light', 'depth blur'],
+    say: 'Slow the orbit speed to 1.5 degrees a second, widen the ring radius, and soften the refraction.',
+    controls: [
+      range('orbitSpeed', 'Orbit speed', 0, 10, 0.1, 'deg/s', 'Motion'),
+      range('ringRadius', 'Ring radius, wider or tighter', 60, 140, 1, '%', 'Ring shape'),
+      range('cardScale', 'Glass card size', 60, 140, 1, '%', 'Ring shape'),
+      range('glassOpacity', 'Glass opacity', 20, 100, 1, '%', 'Glass material'),
+      colour('glassTint', 'Glass tint colour', 'Glass material'),
+      range('tintStrength', 'Tint strength', 0, 100, 1, '%', 'Glass material'),
+      range('refraction', 'Refraction, the bend strength', 0, 250, 5, '%', 'Glass material'),
+      range('depthBlur', 'Depth blur on back cards', 0, 300, 5, '%', 'Glass material'),
+      range('rimBright', 'Rim brightness, edge light', 0, 250, 5, '%', 'Glass material'),
+      range('sceneOpacity', 'Whole scene opacity', 30, 100, 1, '%', 'Glass material'),
+    ] },
   { id: 'gradient', name: 'Page gradient', sel: '.scene-pin', colour: '#7c83e8', side: 'right', point: [0.16, 0.3], noLabel: true,
     meaning: 'The purple background. It is not one flat colour, it fades from light at the top to dark at the bottom.',
     chips: ['gradient', 'background', 'colour stop'],
@@ -76,22 +101,169 @@ const LAYERS = [
     meaning: 'Scrolling pins the scene and dollies the camera into the ring. Each step rotates the ring 45 degrees while text crossfades.',
     chips: ['scroll pin', 'camera dolly', 'crossfade'],
     say: 'Make the step headline smaller and the step card corners rounder.',
-    controls: [range('stepsHead', 'Step headline size', 34, 84, 1, 'px'), range('stepsRadius', 'Card corner radius', 0, 44, 1, 'px'), colour('stepsCard', 'Card colour')] },
+    controls: [range('stepsHead', 'Step headline size', 34, 84, 1, 'px', 'Step copy'),
+      range('stepsRadius', 'Card corner radius', 0, 44, 1, 'px', 'Step copy'), colour('stepsCard', 'Card colour', 'Step copy'),
+      range('crossfade', 'Step crossfade width', 4, 60, 1, '%', 'Scroll animation')] },
   { id: 'voices', name: 'Creator grid', sel: '.voices', colour: '#78e6a0', side: 'left', point: [0.5, 0.12],
     meaning: 'Cards in rows and columns, called a grid. Filters above it change which creators show.',
     chips: ['grid', 'card', 'filter'],
     say: 'Make the creator grid cards shorter with rounder corners and a bigger gap.',
-    controls: [range('voicesRadius', 'Card corner radius', 0, 48, 1, 'px'), range('voicesGap', 'Grid gap', 4, 48, 1, 'px'), range('voicesHeight', 'Card height', 360, 680, 10, 'px')] },
+    controls: [range('voicesRadius', 'Card corner radius', 0, 48, 1, 'px', 'Grid'),
+      range('voicesGap', 'Grid gap', 4, 48, 1, 'px', 'Grid'), range('voicesHeight', 'Card height', 360, 680, 10, 'px', 'Grid'),
+      range('tiltAmt', 'Card tilt amount', 0, 4, 0.1, 'deg', 'Card animation')] },
   { id: 'dash', name: 'Dashboard', sel: '.dash', colour: '#ff7878', side: 'right', point: [0.5, 0.08],
     meaning: 'Numbers in panels: chart, totals, lists. Hovering the chart snaps a tooltip to each day.',
     chips: ['dashboard', 'KPI', 'tooltip'],
     say: 'Make the dashboard panel rounder and change its background colour.',
-    controls: [range('dashRadius', 'Panel corner radius', 0, 52, 1, 'px'), range('dashPad', 'Panel padding', 8, 56, 1, 'px'), colour('dashBg', 'Panel colour')] },
+    controls: [range('dashRadius', 'Panel corner radius', 0, 52, 1, 'px', 'Panel'),
+      range('dashPad', 'Panel padding', 8, 56, 1, 'px', 'Panel'), colour('dashBg', 'Panel colour', 'Panel'),
+      range('morphSpeed', 'Dot morph speed', 0, 300, 5, '%', 'Dashboard animation'),
+      toggle('morphPaused', 'Pause dot morph', 'Dashboard animation'),
+      toggle('tooltipOn', 'Chart tooltip on', 'Dashboard animation'),
+      range('snapDur', 'Tooltip snap time', 0, 0.8, 0.02, 's', 'Dashboard animation')] },
   { id: 'faq', name: 'FAQ accordion', sel: '.faq', colour: '#c8aaff', side: 'left', point: [0.62, 0.3],
     meaning: 'Questions that open and close one at a time. That open and close pattern is called an accordion.',
     chips: ['accordion', 'expand', 'collapse'],
     say: 'Make the FAQ accordion rows rounder with more space between them.',
-    controls: [range('faqRadius', 'Row corner radius', 0, 40, 1, 'px'), range('faqGap', 'Space between rows', 2, 32, 1, 'px'), colour('faqColour', 'Row colour')] },
+    controls: [range('faqRadius', 'Row corner radius', 0, 40, 1, 'px', 'Rows'),
+      range('faqGap', 'Space between rows', 2, 32, 1, 'px', 'Rows'), colour('faqColour', 'Row colour', 'Rows'),
+      range('faqDur', 'Accordion open time', 0, 1.2, 0.05, 's', 'FAQ animation')] },
+
+  { id: 'logo', name: 'Logo', sel: '.logo', colour: '#ffffff', side: 'left', point: [0.5, 0.5], labelBelow: true,
+    meaning: 'The wordmark. 8x in a serif, BUSINESS in display caps beside it.',
+    chips: ['wordmark', 'logo lockup'], say: 'Make the logo mark bigger.',
+    controls: [range('logoSize', 'Logo mark size', 24, 72, 1, 'px')] },
+  { id: 'dropdown', name: 'Dropdown menu', sel: '.main-nav', colour: '#b18fd6', side: 'right', point: [0.5, 0.5], labelBelow: true,
+    meaning: 'Platform and Resources open a menu panel. It fades and rises in, the chevron flips.',
+    chips: ['dropdown', 'mega menu', 'chevron'], say: 'Slow the dropdown open time and round its corners more.',
+    controls: [range('dropdownDur', 'Open time', 0, 0.8, 0.02, 's', 'Menu animation'),
+      range('dropdownRadius', 'Corner radius', 0, 44, 1, 'px', 'Panel'), colour('dropdownBg', 'Panel colour', 'Panel')] },
+  { id: 'login', name: 'Log in and header buttons', sel: '.h-right', colour: '#ffd23c', side: 'right', point: [0.5, 0.5], labelBelow: true,
+    meaning: 'The right side of the nav: Log in text link plus the white and dark header buttons.',
+    chips: ['header CTA', 'text link'], say: 'Make the header buttons less round.',
+    controls: [range('ctaRadius', 'Button corner radius', 0, 40, 1, 'px'), range('hoverDur', 'Hover time', 0, 0.8, 0.02, 's')] },
+  { id: 'rail', name: 'Steps rail', sel: '.scene-rail', colour: '#ffcf87', side: 'left', point: [0.5, 0.5], showAfterScroll: 0.8,
+    meaning: 'The 01 to 05 progress list in the steps scene. The line fills as steps advance.',
+    chips: ['progress rail', 'step indicator'], say: 'Make the steps rail text bigger.',
+    controls: [range('railSize', 'Rail text size', 10, 22, 0.5, 'px')] },
+  { id: 'stepcard', name: 'Step cards', sel: '.step-card', colour: '#ffb066', side: 'right', point: [0.5, 0.3], showAfterScroll: 0.8,
+    meaning: 'The white card inside each step: brief, creator rows, draft, live post, stats.',
+    chips: ['step card', 'person row', 'pill'], say: 'Round the step card corners and change its colour.',
+    controls: [range('stepsRadius', 'Card corner radius', 0, 44, 1, 'px'), colour('stepsCard', 'Card colour')] },
+  { id: 'filters', name: 'Creator filters', sel: '.filters', colour: '#7fe0c3', side: 'left', point: [0.5, 0.5],
+    meaning: 'Filter pills above the grid. Clicking one reflows the grid instantly, no fade.',
+    chips: ['filter pills', 'active state', 'reflow'], say: 'Make the filter pills less round and change the active colour.',
+    controls: [range('filterRadius', 'Pill corner radius', 0, 40, 1, 'px'), colour('filterActive', 'Active pill colour')] },
+  { id: 'creatorcard', name: 'Creator cards', sel: '.voice-card', colour: '#5fd68f', side: 'right', point: [0.5, 0.25],
+    meaning: 'Each creator or brand card: photo, reach badge, save button, followers, price, Book button. Cards tilt and straighten on hover.',
+    chips: ['creator card', 'save button', 'book button', 'tilt'], say: 'Reduce the creator card tilt and make the save button bigger.',
+    controls: [range('cardRadius', 'Card corner radius', 0, 48, 1, 'px', 'Card'),
+      range('saveSize', 'Save button size', 28, 64, 1, 'px', 'Card'),
+      range('tiltAmt', 'Tilt amount', 0, 4, 0.1, 'deg', 'Card animation'),
+      range('voicesHeight', 'Card height', 360, 680, 10, 'px', 'Card')] },
+  { id: 'kpi', name: 'Dashboard KPI tiles', sel: '.kpis', colour: '#ff9d9d', side: 'right', point: [0.5, 0.5],
+    meaning: 'The four number tiles: clicks, reach, demo requests, posts live. KPI means key number.',
+    chips: ['KPI tile', 'delta', 'stat'], say: 'Change the KPI tile colour and corner radius.',
+    controls: [colour('kpiBg', 'Tile colour'), range('kpiRadius', 'Tile corner radius', 0, 36, 1, 'px')] },
+  { id: 'chart', name: 'Chart and tooltip', sel: '.chart-card', colour: '#c39bff', side: 'left', point: [0.5, 0.2],
+    meaning: 'The dotted area chart. Hovering snaps the tooltip, guide line and ring marker to each day.',
+    chips: ['area chart', 'tooltip snap', 'day snap'], say: 'Slow the tooltip snap, or turn the tooltip off.',
+    controls: [toggle('tooltipOn', 'Tooltip on', 'Chart animation'),
+      range('snapDur', 'Tooltip snap time', 0, 0.8, 0.02, 's', 'Chart animation')] },
+  { id: 'clicks', name: 'Clicks by creator tiles', sel: '.clicks-card, .clicks-post', colour: '#ffb3d9', side: 'right', point: [0.5, 0.2],
+    meaning: 'Photo tiles and bar rows showing who or which post brought the clicks.',
+    chips: ['tile', 'bar list'], say: 'Round the clicks tiles more.',
+    controls: [range('tileRadius', 'Tile corner radius', 0, 36, 1, 'px')] },
+  { id: 'dotwidgets', name: 'Dot morph widgets', sel: '.reached', colour: '#8be9fd', side: 'left', point: [0.5, 0.3],
+    meaning: 'Who it reached and Demo requests. Dots morph between shapes on a timer, avatars travel with them.',
+    chips: ['dot morph', 'canvas widget', 'legend'], say: 'Pause the dot morph on the map shape.',
+    controls: [range('morphSpeed', 'Morph speed', 0, 300, 5, '%'), toggle('morphPaused', 'Pause morph')] },
+  { id: 'campaigns', name: 'Campaigns list', sel: '.camps-card, .latest-card', colour: '#f9e08a', side: 'right', point: [0.5, 0.2],
+    meaning: 'Campaign and latest post tiles with status pills: Live, Approved, Briefed.',
+    chips: ['campaign tile', 'status pill'], say: 'Round the campaign tiles more.',
+    controls: [range('campRadius', 'Tile corner radius', 0, 36, 1, 'px')] },
+  { id: 'runcards', name: 'Run it cards', sel: '.run-card', colour: '#a5d6a7', side: 'left', point: [0.5, 0.2],
+    meaning: 'Self serve and Managed cards. They lean opposite ways and straighten on hover.',
+    chips: ['tilt card', 'checklist'], say: 'Reduce the run-it card tilt.',
+    controls: [range('runRadius', 'Card corner radius', 0, 52, 1, 'px'), range('tiltAmt', 'Tilt amount', 0, 4, 0.1, 'deg')] },
+  { id: 'faqvisual', name: 'FAQ visual panel', sel: '.faq-card', colour: '#ce93d8', side: 'left', point: [0.5, 0.2],
+    meaning: 'The tall panel beside the FAQ. It crossfades to match the open question.',
+    chips: ['visual crossfade', 'synced panel'], say: 'Slow the FAQ visual crossfade.',
+    controls: [range('faqDur', 'Crossfade and accordion time', 0, 1.2, 0.05, 's'), range('runRadius', 'Panel corner radius', 0, 52, 1, 'px')] },
+  { id: 'sides', name: 'Two sides cards', sel: '.sides-grid', colour: '#90caf9', side: 'right', point: [0.5, 0.2],
+    meaning: 'For brands and For creators cards with the centre post overlapping both.',
+    chips: ['split cards', 'overlap', 'centre post'], say: 'Round the two sides cards more.',
+    controls: [range('sideRadius', 'Card corner radius', 0, 52, 1, 'px'), range('tiltAmt', 'Tilt amount', 0, 4, 0.1, 'deg')] },
+  { id: 'fan', name: 'Final fan portraits', sel: '.fan', colour: '#ffcc80', side: 'left', point: [0.5, 0.4],
+    meaning: 'Eight portraits fanned like cards. Hover lifts one straight while neighbours stay.',
+    chips: ['fan', 'hover lift', 'stagger reveal'], say: 'Make the fan hover lift bigger.',
+    controls: [range('fanLift', 'Hover lift', 0, 48, 1, 'px'), range('fanCardW', 'Portrait card width', 120, 300, 5, 'px')] },
+  { id: 'rate', name: 'Rate sliders and dot matrix', sel: '.rate-card', colour: '#80cbc4', side: 'right', point: [0.5, 0.2],
+    meaning: 'Creators page only. Rate and posts sliders fill a dot matrix, one dot is 100 dollars.',
+    chips: ['range slider', 'dot matrix', 'live total'], say: 'Change the rate slider accent colour.',
+    controls: [colour('rateAccent', 'Slider accent colour'), range('hoverDur', 'Dot fill time', 0, 0.8, 0.02, 's')] },
+  { id: 'sectionhead', name: 'Section headlines', sel: '.section-head', colour: '#e6ee9c', side: 'left', point: [0.3, 0.5],
+    meaning: 'Each section title and intro pair. They reveal with a fade and rise, staggered.',
+    chips: ['section head', 'reveal', 'stagger'], say: 'Make section headlines smaller and the reveal slower.',
+    controls: [range('headSize', 'Headline size', 36, 96, 1, 'px'), range('revealDur', 'Reveal time', 0, 2, 0.05, 's')] },
+  { id: 'final', name: 'Final call to action', sel: '.final', colour: '#f48fb1', side: 'right', point: [0.5, 0.15],
+    meaning: 'The closing headline, intro and buttons above the fan.',
+    chips: ['final CTA', 'closing section'], say: 'Make the final headline bigger.',
+    controls: [range('finalSize', 'Final headline size', 44, 120, 1, 'px')] },
+  { id: 'animations', name: 'Animations', sel: '.scene', colour: '#00d2ff', side: 'right', point: [0.5, 0.5], noLabel: true,
+    meaning: 'Every motion on the page, named. Idle orbit is the ring turning on its own. Scroll scrub ties motion to your scroll. Pin holds the scene still while the camera dollies in. Crossfade trades one step for the next. Reveal is sections fading and rising in, stagger is them arriving one after another. Morph is the dashboard dots changing shape. Tooltip snap jumps to the nearest day. Accordion opens FAQ rows. Tilt is cards leaning and straightening on hover.',
+    chips: ['idle orbit', 'scroll scrub', 'pin', 'camera dolly', 'crossfade', 'reveal', 'stagger', 'morph', 'tooltip snap', 'accordion', 'tilt'],
+    say: 'Slow the reveal to 1.2 seconds, pause the dot morph, and make the step crossfade wider.',
+    keywords: [
+      ['Idle orbit', 'Ring turns on its own in the hero.', 'Slow the idle orbit to 1.5 degrees a second.'],
+      ['Scroll scrub', 'Your scroll position drives the scene.', 'Make the scroll scrub reach the steps sooner.'],
+      ['Pin', 'Scene stays fixed while you scroll through it.', 'Keep the hero pinned until the camera is inside the ring.'],
+      ['Camera dolly', 'Camera moves into the ring on scroll.', 'Make the camera dolly slower and smoother.'],
+      ['Crossfade', 'One step fades out as the next fades in.', 'Widen the step crossfade so both steps share the screen longer.'],
+      ['Reveal', 'Section fades in and rises as it enters.', 'Make the reveal rise 50px over 1.2 seconds.'],
+      ['Stagger', 'Items reveal one after another, delayed.', 'Stagger the creator cards by 80ms each.'],
+      ['Morph', 'Dashboard dots change shape smoothly.', 'Speed up the dot morph, or pause it on the map shape.'],
+      ['Tooltip snap', 'Chart tooltip jumps to the nearest day.', 'Turn the chart tooltip off, or slow its snap.'],
+      ['Accordion', 'FAQ row opens while the last one closes.', 'Make the accordion open in 0.7 seconds.'],
+      ['Tilt', 'Card leans, then straightens on hover.', 'Reduce the creator card tilt to half a degree.'],
+      ['Parallax', 'Layers move at different speeds on scroll. Here the copy fades, portrait sinks and camera dollies while the scene is pinned.', 'Increase the parallax strength so the dolly lands sooner.'],
+      ['Portrait sink', 'The face slides down and grows slightly as you scroll.', 'Reduce the portrait sink so her face stays longer.'],
+      ['Copy fade', 'Hero text fades out in place, no movement.', 'Fade the hero copy out earlier in the scroll.'],
+      ['Ring rotation per step', 'The ring turns 45 degrees for each step, cards fly down past the camera.', 'Make each step rotate the ring less, and fly the cards down further.'],
+      ['Cards fly down', 'Next glass card rises from below, previous exits at the top, edge on.', 'Increase the fly distance so cards travel further.'],
+      ['Filter reflow', 'Grid rearranges instantly when a filter is clicked.', 'Keep filter reflow instant, no fade.'],
+      ['Save toggle', 'Bookmark button fills when a creator is saved.', 'Make the save button bigger.'],
+      ['Rate dot fill', 'Dots fill column by column as rate sliders move.', 'Slow the dot fill transition.'],
+      ['Footer hover', 'Footer links brighten on hover.', 'Slow the footer link hover.'],
+      ['Hero load-in', 'Headline rises and settles when the page opens, ring fades in after the portrait.', 'Replay the load-in, or stretch it to 3 seconds.'],
+      ['Dropdown fade-rise', 'Menu panel fades in while rising 8px, chevron flips.', 'Slow the dropdown fade-rise.'],
+      ['Fan hover lift', 'Fan portrait lifts and straightens, neighbours stay put.', 'Make the fan hover lift 28px.'],
+      ['Button hover', 'Buttons lighten on hover, no magnetic pull, no shine.', 'Slow the button hover to 0.4 seconds.'],
+      ['Marker glide', 'Chart ring marker glides between days instead of teleporting.', 'Slow the tooltip snap so the marker glides longer.'],
+      ['Rail progress fill', 'Steps rail line fills 20 percent per step.', 'Keep the rail progress synced to the step.'],
+      ['Chevron flip', 'Menu chevron rotates 180 degrees when open.', 'Match the chevron flip time to the dropdown.'],
+      ['Avatar travel', 'Small avatars ride the dot morph on an arc.', 'Pause the morph to see avatars mid travel.'],
+    ],
+    controls: [
+      action('replayLoadIn', 'Replay hero load-in', 'Hero motion'),
+      range('loadIn', 'Load-in time', 0.4, 4, 0.1, 's', 'Hero motion'),
+      range('crossfade', 'Step crossfade width', 4, 60, 1, '%', 'Scroll motion'),
+      range('parallax', 'Parallax strength, pin and dolly', 40, 180, 5, '%', 'Scroll motion'),
+      range('sinkAmt', 'Portrait sink amount', 0, 180, 5, '%', 'Scroll motion'),
+      range('stepRotate', 'Ring rotation per step', 40, 140, 5, '%', 'Scroll motion'),
+      range('flyDist', 'Cards fly down distance', 40, 160, 5, '%', 'Scroll motion'),
+      range('revealDur', 'Reveal fade-rise time', 0, 2, 0.05, 's', 'Section motion'),
+      range('revealDist', 'Reveal rise distance', 0, 90, 1, 'px', 'Section motion'),
+      range('dropdownDur', 'Dropdown open time', 0, 0.8, 0.02, 's', 'Menu motion'),
+      range('morphSpeed', 'Dot morph speed', 0, 300, 5, '%', 'Dashboard motion'),
+      toggle('morphPaused', 'Pause dot morph', 'Dashboard motion'),
+      toggle('tooltipOn', 'Chart tooltip on', 'Dashboard motion'),
+      range('snapDur', 'Tooltip snap time', 0, 0.8, 0.02, 's', 'Dashboard motion'),
+      range('faqDur', 'FAQ accordion time', 0, 1.2, 0.05, 's', 'FAQ motion'),
+      range('tiltAmt', 'Card tilt amount', 0, 4, 0.1, 'deg', 'Hover motion'),
+      range('fanLift', 'Fan card hover lift', 0, 48, 1, 'px', 'Hover motion'),
+      range('hoverDur', 'Button hover time', 0, 0.8, 0.02, 's', 'Hover motion'),
+    ] },
   { id: 'footer', name: 'Footer', sel: 'footer', colour: '#aaaaBE', side: 'left', point: [0.3, 0.2],
     meaning: 'The bottom of the page. Links grouped in columns, plus the small legal line.',
     chips: ['footer', 'link columns', 'section spacing'],
@@ -129,7 +301,29 @@ function cssFor(v) {
   .accordion{gap:${v.faqGap}px!important}
   footer{padding-top:${v.footerPad}px!important}
   footer nav a{font-size:${v.footerSize}px!important}
-  .section{padding-top:${v.sectionPad}px!important}`;
+  .section{padding-top:${v.sectionPad}px!important}
+  :root{--anim-loadin:${v.loadIn}s;--anim-reveal:${v.revealDur}s;--anim-reveal-dist:${v.revealDist}px;
+    --anim-dropdown:${v.dropdownDur}s;--anim-faq:${v.faqDur}s;--anim-faq-face:${v.faqDur}s;
+    --anim-tilt:${v.tiltAmt}deg;--anim-fan-lift:${v.fanLift}px;--anim-hover:${v.hoverDur}s;
+    --anim-snap:${v.snapDur}s}
+  ${v.tooltipOn ? '' : '.snap-tip,.morph-tip{display:none!important}'}
+  .logo-8{font-size:${v.logoSize}px!important}
+  .dropdown{border-radius:${v.dropdownRadius}px!important;background:${v.dropdownBg}!important}
+  .filters{border-radius:${v.filterRadius}px!important}
+  .filters button{border-radius:${v.filterRadius}px!important}
+  .filters button.on{background:${v.filterActive}!important}
+  .voice-card{border-radius:${v.cardRadius}px!important}
+  .save{width:${v.saveSize}px!important;height:${v.saveSize}px!important}
+  .kpis>div{background:${v.kpiBg}!important;border-radius:${v.kpiRadius}px!important}
+  .tile,.bar-row{border-radius:${v.tileRadius}px!important}
+  .camp-tile,.post-tile{border-radius:${v.campRadius}px!important}
+  .run-card,.faq-card{border-radius:${v.runRadius}px!important}
+  .side,.centre-post{border-radius:${v.sideRadius}px!important}
+  .fan-card{width:${v.fanCardW}px!important}
+  .rate-card input[type=range]{accent-color:${v.rateAccent}!important}
+  .section-head .h2{font-size:${v.headSize}px!important}
+  .final-h{font-size:${v.finalSize}px!important}
+  .scene-rail ol{font-size:${v.railSize}px!important}`;
 }
 
 /* The site runs inside a scaled frame between the panels, like a Figma
@@ -166,6 +360,7 @@ export default function Anatomy() {
   const [rects, setRects] = useState({});
   const [copied, setCopied] = useState(false);
   const [scrub, setScrub] = useState(0);
+  const [scrubSection, setScrubSection] = useState('Hero');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [page, setPage] = useState(
     window.location.pathname.replace(/\/+$/, '') === '/creator' ? 'creator' : 'brands');
@@ -175,6 +370,7 @@ export default function Anatomy() {
   const frameRef = useRef(null);
   const raf = useRef(0);
   const stateRef = useRef({});
+  const measureRef = useRef(null);
   stateRef.current = { values, page };
 
   const layer = LAYERS.find(l => l.id === selected) || LAYERS[0];
@@ -204,7 +400,15 @@ export default function Anatomy() {
 
   const applyValues = (v) => {
     const fw = frameWin(), doc = frameDoc();
-    if (fw) fw.__anatomyOrbit = { speed: v.orbitSpeed, paused: v.orbitPaused };
+    if (fw) {
+      fw.__anatomyOrbit = { speed: v.orbitSpeed, paused: v.orbitPaused };
+      fw.__anatomyGL = { ringRadius: v.ringRadius, cardScale: v.cardScale,
+        glassOpacity: v.glassOpacity, glassTint: v.glassTint, tintStrength: v.tintStrength,
+        refraction: v.refraction, depthBlur: v.depthBlur, rim: v.rimBright };
+      fw.__anatomyAnim = { morphSpeed: v.morphSpeed, morphPaused: v.morphPaused,
+        crossfade: v.crossfade, parallax: v.parallax, sinkAmt: v.sinkAmt,
+        stepRotate: v.stepRotate, flyDist: v.flyDist };
+    }
     if (!doc?.head) return;
     let tag = doc.getElementById('anatomy-overrides');
     if (JSON.stringify(v) === JSON.stringify(DEFAULTS)) { tag?.remove(); return; }
@@ -213,6 +417,11 @@ export default function Anatomy() {
   };
 
   useEffect(() => { if (open) applyValues(values); }, [values, open]);
+
+  useEffect(() => {
+    document.querySelector(`.anatomy-layer[data-layer="${selected}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [selected, open]);
 
   const goPage = (next) => {
     setPage(next);
@@ -229,8 +438,17 @@ export default function Anatomy() {
     if (doc.documentElement.dataset.anatomyWired) return;
     doc.documentElement.dataset.anatomyWired = '1';
     const cursor = doc.createElement('style');
-    cursor.textContent = '.scene{cursor:pointer}.scene a,.scene button{cursor:pointer}';
+    cursor.textContent = '.scene{cursor:pointer}.scene a,.scene button{cursor:pointer}' +
+      '.header{transition:background .25s,backdrop-filter .25s}' +
+      '.header.anatomy-scrolled{background:rgba(30,22,66,.78)!important;backdrop-filter:blur(16px);' +
+      '-webkit-backdrop-filter:blur(16px);box-shadow:0 10px 34px rgba(20,10,60,.35)}';
     doc.head.appendChild(cursor);
+    const onScroll = () => {
+      doc.querySelector('.header')?.classList.toggle('anatomy-scrolled', fw.scrollY > 40);
+      measureRef.current?.();
+    };
+    fw.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
     doc.addEventListener('click', (e) => {
       const t = e.target;
       const a = t.closest?.('a[href]');
@@ -239,29 +457,37 @@ export default function Anatomy() {
         const path = href.split(/[?#]/)[0];
         if (path === '/' || path === '/creator') {
           e.preventDefault();
-          setSelected('toggle'); setCopied(false);
+          setSelected(t.closest('.h-logo,.logo') ? 'logo' : 'toggle'); setCopied(false);
           goPage(path === '/creator' ? 'creator' : 'brands');
           return;
         }
         if (t.closest('.hero-ctas-wrap')) {
           e.preventDefault(); setSelected('cta'); setCopied(false); return;
         }
+        if (t.closest('.dropdown')) { e.preventDefault(); setSelected('steps'); setCopied(false); return; }
+        if (t.closest('.book,.centre-btn')) { e.preventDefault(); setSelected('creatorcard'); setCopied(false); return; }
         if (t.closest('.header')) { setSelected('nav'); setCopied(false); return; }
-        return; /* anchor jumps inside the frame keep working */
+        if (t.closest('footer')) { e.preventDefault(); setSelected('footer'); setCopied(false); return; }
+        return; /* other anchor jumps inside the frame keep working */
       }
       const pickId = (id) => { setSelected(id); setCopied(false); };
-      if (t.closest('.switch')) return pickId('toggle');
-      if (t.closest('.header')) return pickId('nav');
-      if (t.closest('.brands-bar')) return pickId('brands');
-      if (t.closest('.scene-h1')) return pickId('type');
-      if (t.closest('.scene .badge')) return pickId('eyebrow');
-      if (t.closest('.scene-portrait')) return pickId('portrait');
-      if (t.closest('.scene-copies')) return pickId('steps');
-      if (t.closest('.scene')) return pickId('orbit');
-      if (t.closest('.voices')) return pickId('voices');
-      if (t.closest('.dash')) return pickId('dash');
-      if (t.closest('.faq')) return pickId('faq');
-      if (t.closest('footer')) return pickId('footer');
+      const MAP = [
+        ['.switch', 'toggle'], ['.dropdown', 'dropdown'], ['.main-nav', 'dropdown'],
+        ['.h-logo,.logo', 'logo'], ['.h-right', 'login'], ['.header', 'nav'],
+        ['.brands-bar', 'brands'], ['.scene-h1', 'type'], ['.scene .badge', 'eyebrow'],
+        ['.scene-portrait', 'portrait'], ['.scene-rail', 'rail'],
+        ['.step-card,.stat-card', 'stepcard'], ['.scene-copies', 'steps'],
+        ['.hero-ctas-wrap', 'cta'], ['.scene', 'orbit'],
+        ['.filters', 'filters'], ['.voice-card', 'creatorcard'], ['.voices', 'voices'],
+        ['.kpis', 'kpi'], ['.chart-card', 'chart'], ['.clicks-card,.clicks-post', 'clicks'],
+        ['.reached,.demo', 'dotwidgets'], ['.camps-card,.latest-card', 'campaigns'],
+        ['.dash', 'dash'], ['.run-card', 'runcards'], ['.faq-card', 'faqvisual'],
+        ['.acc,.accordion', 'faq'], ['.faq', 'faq'], ['.sides-grid,.side,.centre-post', 'sides'],
+        ['.fan', 'fan'], ['.rate-card,.rate', 'rate'], ['.final', 'final'],
+        ['.section-head', 'sectionhead'], ['footer', 'footer'], ['.section', 'sectionhead'],
+      ];
+      for (const [sel, id] of MAP) if (t.closest(sel)) return pickId(id);
+      return pickId('gradient');
     }, true);
   };
 
@@ -269,32 +495,49 @@ export default function Anatomy() {
      converted into editor window coordinates. */
   useEffect(() => {
     if (!open) return undefined;
+    const elCache = new Map();
     const measure = () => {
       const doc = frameDoc(), fw = frameWin();
       const g = frameGeometry(window.innerWidth, window.innerHeight);
-      if (doc && fw) {
-        const next = {};
-        for (const l of LAYERS) {
-          const el = doc.querySelector(l.sel);
-          if (!el) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) {
-            next[l.id] = { x: g.x + r.x * g.scale, y: g.y + r.y * g.scale,
-              w: r.width * g.scale, h: r.height * g.scale };
-          }
-        }
-        setRects(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-        setDropdownOpen(!!doc.querySelector('.dropdown'));
-        const scene = doc.querySelector('.scene');
-        if (scene) {
-          const max = Math.max(1, scene.offsetHeight - fw.innerHeight);
-          setScrub(Math.min(100, Math.max(0, (fw.scrollY / max) * 100)));
+      if (!doc || !fw) return;
+      const next = {};
+      for (const l of LAYERS) {
+        let el = elCache.get(l.id);
+        if (!el || !el.isConnected) { el = doc.querySelector(l.sel); elCache.set(l.id, el); }
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.bottom > -200 && r.top < fw.innerHeight + 200) {
+          next[l.id] = { x: g.x + r.x * g.scale, y: g.y + r.y * g.scale,
+            w: r.width * g.scale, h: r.height * g.scale };
         }
       }
+      setRects(prev => {
+        const keys = Object.keys(next);
+        if (keys.length === Object.keys(prev).length && keys.every(k => {
+          const a = prev[k], b = next[k];
+          return a && Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1
+            && Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1;
+        })) return prev;
+        return next;
+      });
+      setDropdownOpen(!!doc.querySelector('.dropdown'));
+      const max = Math.max(1, (doc.documentElement?.scrollHeight || fw.innerHeight) - fw.innerHeight);
+      const pct = Math.min(100, Math.max(0, (fw.scrollY / max) * 100));
+      setScrub(prev => (Math.abs(prev - pct) < 0.4 ? prev : pct));
+      const marks = [['Hero', '.scene'], ['Steps', '#steps'], ['Creators', '#voices'],
+        ['Dashboard', '#counted'], ['FAQ', '#faq'], ['Final', '.final'], ['Footer', 'footer']];
+      let name = 'Hero';
+      for (const [n, sel] of marks) {
+        const el = doc.querySelector(sel);
+        if (el && el.getBoundingClientRect().top < fw.innerHeight * 0.55
+          && !(n === 'Steps' && fw.scrollY < fw.innerHeight * 0.5)) name = n;
+      }
+      setScrubSection(prev => (prev === name ? prev : name));
     };
-    const loop = () => { measure(); raf.current = requestAnimationFrame(loop); };
-    raf.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf.current);
+    measureRef.current = measure;
+    measure();
+    const timer = setInterval(measure, 700);
+    return () => { clearInterval(timer); measureRef.current = null; };
   }, [open, frameSrc]);
 
   const pick = (l, scroll = true) => {
@@ -309,14 +552,21 @@ export default function Anatomy() {
     }
     const el = doc.querySelector(l.sel);
     if (!el) return;
+    const heroIds = ['nav', 'toggle', 'logo', 'dropdown', 'login', 'eyebrow', 'type',
+      'portrait', 'orbit', 'gradient', 'cta', 'brands', 'animations'];
+    if (heroIds.includes(l.id)) {
+      if (fw.scrollY > 10) fw.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const r = el.getBoundingClientRect();
-    const inView = r.top > 70 && r.top < fw.innerHeight * 0.75;
-    if (!inView) {
-      fw.scrollTo({ top: fw.scrollY + r.top - fw.innerHeight * 0.3, behavior: 'smooth' });
+    const target = fw.scrollY + r.top - 116; /* clear the fixed header */
+    if (Math.abs(target - fw.scrollY) > 40) {
+      fw.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
     }
   };
 
-  const set = (key, val) => setValues(v => ({ ...v, [key]: val }));
+  const set = (key, val) => setValues(v => key === 'glassTint' && v.tintStrength === 0
+    ? { ...v, [key]: val, tintStrength: 60 } : { ...v, [key]: val });
   const reset = () => {
     setValues(DEFAULTS);
     applyValues(DEFAULTS);
@@ -338,10 +588,19 @@ export default function Anatomy() {
   const onScrub = (val) => {
     setScrub(val);
     const doc = frameDoc(), fw = frameWin();
-    const scene = doc?.querySelector('.scene');
-    if (!scene || !fw) return;
-    const max = scene.offsetHeight - fw.innerHeight;
+    if (!doc || !fw) return;
+    const max = doc.documentElement.scrollHeight - fw.innerHeight;
     fw.scrollTo({ top: (val / 100) * max, behavior: 'instant' });
+  };
+
+  const replayLoadIn = () => {
+    const doc = frameDoc(), fw = frameWin();
+    if (!doc || !fw) return;
+    fw.scrollTo({ top: 0, behavior: 'instant' });
+    const els = doc.querySelectorAll('.scene-h1, .scene .badge, .hero-ctas-wrap .ctas');
+    els.forEach(el => { el.style.animation = 'none'; });
+    void doc.body.offsetWidth;
+    els.forEach(el => { el.style.animation = ''; });
   };
 
   if (inFrame) return null;
@@ -359,10 +618,15 @@ export default function Anatomy() {
   const inFrameRect = (r) => r && r.y + r.h > geo.y && r.y < geo.y + geo.h &&
     r.x + r.w > geo.x && r.x < geo.x + geo.w;
   const showLabels = labels && !dropdownOpen;
+  const frameScroll = frameWin()?.scrollY ?? 0;
+  const heroLabelIds = ['nav', 'toggle', 'logo', 'dropdown', 'login', 'eyebrow', 'type',
+    'portrait', 'orbit', 'cta', 'brands'];
   const visible = LAYERS.filter(l => {
     if (mobile && l.id !== selected) return false;
     const r = rects[l.id];
     if (!r || l.noLabel || !inFrameRect(r)) return false;
+    if (heroLabelIds.includes(l.id) && frameScroll > geo.innerH * 0.6) return false;
+    if (r.h > geo.h * 0.92 && l.id !== selected) return false;
     if (l.showAfterScroll) {
       const fw = frameWin();
       if (!fw || fw.scrollY < fw.innerHeight * l.showAfterScroll) return false;
@@ -378,7 +642,7 @@ export default function Anatomy() {
     /* Nav area labels sit below the header, never on top of it. */
     let y = l.labelBelow ? ty + 22 : l.labelAbove ? ty - 66 : ty - 19;
     x = Math.min(Math.max(x, geo.canvas.left + 8), Math.max(geo.canvas.left + 8, geo.canvas.right - w - 8));
-    y = Math.min(Math.max(y, geo.canvas.top + 8), geo.canvas.bottom - 48);
+    y = Math.min(Math.max(y, geo.y + 66), geo.canvas.bottom - 48);
     return { x, y, w, tx, ty };
   };
 
@@ -409,7 +673,7 @@ export default function Anatomy() {
         <p className="anatomy-panel-title">Layers</p>
         <p className="anatomy-hint">Tap a name, a label, or the glass cards on the site.</p>
         {LAYERS.map(l => (
-          <button key={l.id} type="button"
+          <button key={l.id} type="button" data-layer={l.id}
             className={l.id === selected ? 'anatomy-layer on' : 'anatomy-layer'}
             onClick={() => pick(l)}>
             <i style={{ background: l.colour }} />{l.name}
@@ -469,20 +733,51 @@ export default function Anatomy() {
         </div>
 
         <p className="anatomy-section">Change it live</p>
-        {layer.controls.map(c => c.type === 'range' ? (
-          <label key={c.key} className="anatomy-control">
-            <span>{c.label}<b>{values[c.key]}{c.unit}</b></span>
-            <input type="range" min={c.min} max={c.max} step={c.step}
-              value={values[c.key]} onChange={e => set(c.key, Number(e.target.value))}
-              aria-label={c.label} />
-          </label>
-        ) : (
-          <label key={c.key} className="anatomy-control colour">
-            <span>{c.label}<b>{values[c.key]}</b></span>
-            <input type="color" value={values[c.key]}
-              onChange={e => set(c.key, e.target.value)} aria-label={c.label} />
-          </label>
+        {[...new Set(layer.controls.map(c => c.group || ''))].map(group => (
+          <div key={group || 'main'}>
+            {group && <p className="anatomy-group">{group}</p>}
+            {layer.controls.filter(c => (c.group || '') === group).map(c => (
+              c.type === 'range' ? (
+                <label key={c.key + c.label} className="anatomy-control">
+                  <span>{c.label}<b>{values[c.key]}{c.unit}</b></span>
+                  <input type="range" min={c.min} max={c.max} step={c.step}
+                    value={values[c.key]} onChange={e => set(c.key, Number(e.target.value))}
+                    aria-label={c.label} />
+                </label>
+              ) : c.type === 'colour' ? (
+                <label key={c.key + c.label} className="anatomy-control colour">
+                  <span>{c.label}<b>{values[c.key]}</b></span>
+                  <input type="color" value={values[c.key]}
+                    onChange={e => set(c.key, e.target.value)} aria-label={c.label} />
+                </label>
+              ) : c.type === 'toggle' ? (
+                <button key={c.key + c.label} type="button"
+                  className={values[c.key] ? 'anatomy-wide on' : 'anatomy-wide ghost'}
+                  aria-pressed={!!values[c.key]}
+                  onClick={() => set(c.key, !values[c.key])}>
+                  {c.label}: {values[c.key] ? 'on' : 'off'}
+                </button>
+              ) : (
+                <button key={c.key + c.label} type="button" className="anatomy-wide"
+                  onClick={() => { if (c.key === 'replayLoadIn') replayLoadIn(); }}>
+                  {c.label}
+                </button>
+              )
+            ))}
+          </div>
         ))}
+        {layer.keywords && (
+          <>
+            <p className="anatomy-section">Every animation, named</p>
+            {layer.keywords.map(([name, simple, say]) => (
+              <div key={name} className="anatomy-keyword">
+                <strong>{name}</strong>
+                <p>{simple}</p>
+                <small>Say: {say}</small>
+              </div>
+            ))}
+          </>
+        )}
         {layer.id === 'orbit' && (
           <button type="button" className="anatomy-wide"
             onClick={() => set('orbitPaused', !values.orbitPaused)}>
@@ -504,8 +799,8 @@ export default function Anatomy() {
         <span>Scroll scrub</span>
         <input type="range" min="0" max="100" step="0.1" value={scrub}
           onChange={e => onScrub(Number(e.target.value))}
-          aria-label="Scroll through the hero and steps scene" />
-        <small>Hero to steps</small>
+          aria-label="Scroll through the full page" />
+        <small>Full page: {scrubSection}</small>
       </div>
     </div>
   );

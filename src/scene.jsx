@@ -127,6 +127,13 @@ export default function Scene({ cfg }) {
 
     let raf, shown = 0, last = performance.now(), idle = 0;
     const tick = (now) => {
+      /* Anatomy editor open: the frame holds the live copy, so this
+         hidden parent scene stops drawing instead of doubling GPU work. */
+      if (document.documentElement.classList.contains('anatomy-on')) {
+        last = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const el = wrap.current;
       if (el) {
         const vw = innerWidth, vh = innerHeight;
@@ -151,9 +158,11 @@ export default function Scene({ cfg }) {
         if (Math.abs(s - shown) < 0.0004) shown = s;
         const p = shown;
 
-        const copyFade = 1 - seg(p, 0.12, 0.48);
-        const sink = ease(seg(p, 0.15, 0.72));
-        const dolly = ease(seg(p, 0.18, 0.98));
+        const animCtl = window.__anatomyAnim || {};
+        const pPar = p * ((animCtl.parallax ?? 100) / 100);
+        const copyFade = 1 - seg(pPar, 0.12, 0.48);
+        const sink = ease(seg(pPar, 0.15, 0.72)) * ((animCtl.sinkAmt ?? 100) / 100);
+        const dolly = ease(seg(pPar, 0.18, 0.98));
         const stepPos = clamp(p - 1, 0, 4);
         /* Full strength by step 1 at rest (p=1). The old .82-1.05 window
            left the first headline at about 78% where people stop. */
@@ -263,7 +272,8 @@ export default function Scene({ cfg }) {
              there's no vertical drift, since the original crossfades
              the copy in place. */
           const d = Math.abs(stepPos - i);
-          const o = copyIn * (1 - ease(seg(d, 0.38, 0.62)));
+          const cw = ((window.__anatomyAnim?.crossfade ?? 24) / 100) / 2;
+          const o = copyIn * (1 - ease(seg(d, 0.5 - cw, 0.5 + cw)));
           node.style.opacity = o;
           node.style.transform = 'none';
           node.style.pointerEvents = o > 0.6 ? 'auto' : 'none';
@@ -283,13 +293,25 @@ export default function Scene({ cfg }) {
            in. dt is capped, so a background tab can't jump the ring. */
         const orbit = window.__anatomyOrbit;
         const orbitSpeed = orbit?.paused ? 0 : (orbit?.speed ?? 2.5);
+        const agl = window.__anatomyGL || {};
+        const hexRgb = (h) => { const n = parseInt(String(h).replace('#',''), 16);
+          return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
+        const glCtl = {
+          ringRadius: agl.ringRadius ?? 100, cardScale: agl.cardScale ?? 100,
+          glassOpacity: (agl.glassOpacity ?? 100) / 100,
+          refraction: (agl.refraction ?? 100) / 100,
+          depthBlur: (agl.depthBlur ?? 100) / 100,
+          rim: (agl.rim ?? 100) / 100,
+          tint: hexRgb(agl.glassTint || '#e9e4ff'),
+          tintAmt: (agl.tintStrength ?? 0) / 100,
+        };
         idle += (dt / 1000) * orbitSpeed * D2R * (1 - dolly);
         /* Portrait first, ring after a short delay, the order the
            original loads in. Timing from the portrait's own load means
            a slow image can't leave the ring orbiting an empty centre. */
         const ringIn = portraitAt.current === null ? 0
           : clamp((now - portraitAt.current - 420) / 1100);
-        const frame = { vw, vh, mobile, k, ox, oy, idle, dolly, stepPos, ringIn };
+        const frame = { vw, vh, mobile, k, ox, oy, idle, dolly, stepPos, ringIn, gl: glCtl };
         const cam = cameraFor(frame);
         const placed = cfg.slabs.map((slab, i) => {
           const pose = slabPose(cfg, slab, i, frame);
@@ -306,7 +328,7 @@ export default function Scene({ cfg }) {
         if (renderer) {
           const stageRect = stage.current.getBoundingClientRect();
           renderer.draw({
-            vw, vh, mobile, cam, mask,
+            vw, vh, mobile, cam, mask, gl: glCtl,
             slabs: placed,
             portrait: { rect, opacity: portraitOpacity, shadowDrop },
             doc: {
@@ -324,8 +346,8 @@ export default function Scene({ cfg }) {
             node.style.transform =
               `translate(${pl.x}px,${pl.y}px) translateZ(${pl.z}px) ` +
               `rotateX(${pl.rx}deg) rotateY(${pl.ry}deg) rotateZ(${pl.rz}deg) scale(${pl.sc})`;
-            node.style.setProperty('--blur', `${pl.blur.toFixed(2)}px`);
-            node.style.setProperty('--o', pl.o.toFixed(3));
+            node.style.setProperty('--blur', `${(pl.blur * glCtl.depthBlur).toFixed(2)}px`);
+            node.style.setProperty('--o', (pl.o * glCtl.glassOpacity).toFixed(3));
             /* Two layers, one either side of the portrait, because a
                single masked layer can't interleave with it. A slab only
                changes layer when it crosses the portrait's depth. */
